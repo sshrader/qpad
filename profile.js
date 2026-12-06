@@ -47,9 +47,10 @@ const PROGRAMS = {
 const MULTISIG = { SQDS4ep65T869zMMBKyuUq6aD6EgTu8psMjkvj52pCf: 'Squads v4', SMPLecH534NA9acpos4G6x7uf3LWbCAwZQE9e8ZekMu: 'Squads v3' };
 
 // What kind of thing holds a key or tokens? Looks at the owner program of that account.
-function kindOf(info) {
+function kindOf(info, vaultProgram) {
   if (!info) return { kind: 'unknown', label: 'account not found on chain' };
   if (info.owner === PROGRAMS.system) return { kind: 'single_key', label: 'one ordinary wallet key' };
+  if (vaultProgram && info.owner === vaultProgram) return { kind: 'pq_vault', label: 'a QPAD post-quantum vault' };
   if (MULTISIG[info.owner]) return { kind: 'multisig', label: MULTISIG[info.owner] + ' multisig' };
   return { kind: 'program', label: 'controlled by a program' };
 }
@@ -69,7 +70,8 @@ function parseMetadata(buf) {
 const RISKY_EXT = { permanentDelegate: 'a permanent delegate can move or burn any holder\'s tokens', transferHook: 'a transfer hook can run custom code on every transfer', pausableConfig: 'transfers can be paused', mintCloseAuthority: 'the mint can be closed by an authority' };
 const WARN_EXT = { transferFeeConfig: 'a fee is taken on every transfer', defaultAccountState: 'new token accounts may start frozen', nonTransferable: 'tokens cannot be transferred' };
 
-async function profile(rpc, mint, cluster) {
+async function profile(rpc, mint, cluster, opts) {
+  const vaultProgram = (opts && opts.vaultProgram) || '';
   const info = async (addr, extra) => ((await rpc('getAccountInfo', [addr, Object.assign({ commitment: 'confirmed' }, extra)])) || {}).value || null;
   const mintAcc = await info(mint, { encoding: 'jsonParsed' });
   const parsed = mintAcc && mintAcc.data && mintAcc.data.parsed;
@@ -82,9 +84,9 @@ async function profile(rpc, mint, cluster) {
   // Authorities
   for (const [id, label, who, danger] of [['mint_authority', 'Mint authority', m.mintAuthority, 'More tokens can be created.'], ['freeze_authority', 'Freeze authority', m.freezeAuthority, 'Holder accounts can be frozen.']]) {
     if (!who) { add(id, label, 'pass', 'Revoked. Nobody holds this power.', 20); continue; }
-    const k = kindOf(await info(who, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }));
+    const k = kindOf(await info(who, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }), vaultProgram);
     keys.push({ role: label, address: who, kind: k.kind, label: k.label });
-    add(id, label, k.kind === 'single_key' ? 'fail' : 'warn', danger + ' Held by ' + k.label + '.', 20);
+    add(id, label, k.kind === 'single_key' ? 'fail' : 'warn', danger + ' Held by ' + k.label + (k.kind === 'pq_vault' ? ', so changes need a post-quantum signature.' : '.'), 20);
   }
 
   // Token-2022 extensions
@@ -108,7 +110,7 @@ async function profile(rpc, mint, cluster) {
   if (!meta) add('metadata', 'Metadata', 'info', 'Name and image data could not be read for this mint.', 0);
   else if (!meta.isMutable) add('metadata', 'Metadata', 'pass', 'Locked. The name and image cannot be changed.', 15);
   else {
-    const k = kindOf(await info(meta.updateAuthority, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }));
+    const k = kindOf(await info(meta.updateAuthority, { encoding: 'base64', dataSlice: { offset: 0, length: 0 } }), vaultProgram);
     keys.push({ role: 'Metadata update authority', address: meta.updateAuthority, kind: k.kind, label: k.label });
     add('metadata', 'Metadata', 'warn', 'Still editable by ' + k.label + '. The name and image could be changed.', 15);
   }
@@ -121,11 +123,11 @@ async function profile(rpc, mint, cluster) {
     const owners = accs.map((a) => a && a.data && a.data.parsed && a.data.parsed.info && a.data.parsed.info.owner || null);
     const uniq = [...new Set(owners.filter(Boolean))];
     const ownerAccs = uniq.length ? (((await rpc('getMultipleAccounts', [uniq, { encoding: 'base64', dataSlice: { offset: 0, length: 0 }, commitment: 'confirmed' }])) || {}).value || []) : [];
-    const kinds = {}; uniq.forEach((o, i) => { kinds[o] = kindOf(ownerAccs[i]).kind; });
+    const kinds = {}; uniq.forEach((o, i) => { kinds[o] = kindOf(ownerAccs[i], vaultProgram).kind; });
     const share = (x) => Number(BigInt(x.amount) * 10000n / supply) / 100;
     top.forEach((x, i) => {
       const o = owners[i], k = o ? kinds[o] : 'unknown';
-      if (k === 'single_key' || k === 'multisig') holders.wallets.push({ owner: o, share: share(x) }); else holders.programShare += share(x);
+      if (k === 'single_key' || k === 'multisig' || k === 'pq_vault') holders.wallets.push({ owner: o, share: share(x) }); else holders.programShare += share(x);
     });
     holders.checked = top.length;
     const w = holders.wallets.map((h) => h.share).sort((a, b) => b - a), top1 = w[0] || 0, top5 = w.slice(0, 5).reduce((a, b) => a + b, 0);
@@ -142,8 +144,8 @@ async function profile(rpc, mint, cluster) {
   if (critical && 'AB'.includes(grade)) grade = 'C';
 
   // Quantum exposure. A Solana address IS the ed25519 public key, so any live key is exposed to a future quantum attacker.
-  const level = !keys.length ? 'none' : keys.every((k) => k.kind !== 'single_key') ? 'reduced' : 'exposed';
-  const quantum = { level, keys, note: level === 'none' ? 'No authority keys remain on this token, so there is no key for an attacker to steal.' : level === 'reduced' ? 'Remaining authorities sit behind a multisig or program. A key is still used somewhere, so this lowers the risk without removing it.' : 'At least one authority is a single ed25519 key. Solana addresses are the public key, so this is exposed to any future quantum attacker. It is a risk indicator, not a failure today.' };
+  const level = !keys.length ? 'none' : keys.every((k) => k.kind === 'pq_vault') ? 'pq' : keys.every((k) => k.kind !== 'single_key') ? 'reduced' : 'exposed';
+  const quantum = { level, keys, note: level === 'pq' ? 'Every remaining authority sits in a QPAD post-quantum vault, so acting on it needs a hash-based post-quantum signature. The vault is beta and unaudited, and the transaction itself still carries a normal Ed25519 signature.' : level === 'none' ? 'No authority keys remain on this token, so there is no key for an attacker to steal.' : level === 'reduced' ? 'Remaining authorities sit behind a multisig or program. A key is still used somewhere, so this lowers the risk without removing it.' : 'At least one authority is a single ed25519 key. Solana addresses are the public key, so this is exposed to any future quantum attacker. It is a risk indicator, not a failure today.' };
 
   return { mint, cluster, token: { program: t22 ? 'Token-2022' : 'SPL Token', supply: supply.toString(), decimals: m.decimals, name: meta ? meta.name : '', symbol: meta ? meta.symbol : '' }, checks, score, grade, quantum, holders, at: Date.now() };
 }

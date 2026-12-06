@@ -118,7 +118,7 @@ const clusterOf = (q) => (q === 'mainnet' || q === 'devnet' ? q : CLUSTER);
 async function getProfile(cluster, mint) {
   const key = cluster + ':' + mint, hit = cache.get(key);
   if (hit && Date.now() - hit.at < 60000) return hit.profile;
-  const p = await (module.exports.profileFn || profile)((m, a) => chainRpc(cluster, m, a), mint, cluster);
+  const p = await (module.exports.profileFn || profile)((m, a) => chainRpc(cluster, m, a), mint, cluster, { vaultProgram: B58_RE.test(process.env.QPAD_VAULT_PROGRAM || '') ? process.env.QPAD_VAULT_PROGRAM : '' });
   cache.set(key, { at: Date.now(), profile: p }); if (cache.size > 500) cache.delete(cache.keys().next().value);
   return p;
 }

@@ -66,6 +66,12 @@ const req = (method, url, body, headers) => new Promise((ok, bad) => {
     const h = build({ holders: [{ owner: WALLET_A, amount: 400000 }, { owner: WALLET_B, amount: 10000 }] });
     const p = await P.profile(rpc(h), MINT, 'devnet'); assert.strictEqual(p.checks.find((c) => c.id === 'concentration').status, 'fail');
   });
+  await t('authority held by a QPAD vault shows as a post-quantum vault, not a failure', async () => {
+    const VP = key(); const h = build({ mintAuth: AUTH, holders: [{ owner: WALLET_A, amount: 50000 }] }); set(AUTH, VP);
+    const p = await P.profile(rpc(h), MINT, 'devnet', { vaultProgram: VP });
+    assert.strictEqual(p.checks.find((c) => c.id === 'mint_authority').status, 'warn'); assert.strictEqual(p.quantum.level, 'pq');
+    const q = await P.profile(rpc(h), MINT, 'devnet'); assert.strictEqual(q.quantum.level, 'reduced'); // unknown program without the setting
+  });
   await t('Token-2022 permanent delegate fails', async () => {
     const h = build({ t22: true, ext: ['permanentDelegate'], holders: [{ owner: WALLET_A, amount: 1000 }] });
     const p = await P.profile(rpc(h), MINT, 'devnet'); assert.strictEqual(p.checks.find((c) => c.id === 'extensions').status, 'fail');

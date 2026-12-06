@@ -18,7 +18,7 @@
     $('gsub').textContent = p.token.program + ', ' + p.cluster;
     var box = $('checks'); box.textContent = '';
     p.checks.forEach(function (c) { var r = el('div', 'chk'), t = el('div'); r.appendChild(el('span', 'dot ' + c.status)); t.appendChild(el('b', '', c.label)); t.appendChild(el('div', 'mut', c.detail)); r.appendChild(t); box.appendChild(r); });
-    $('qlevel').textContent = { none: 'none (no live keys)', reduced: 'reduced', exposed: 'exposed' }[p.quantum.level]; $('qnote').textContent = p.quantum.note;
+    $('qlevel').textContent = { none: 'none (no live keys)', pq: 'post-quantum vault (beta)', reduced: 'reduced', exposed: 'exposed' }[p.quantum.level]; $('qnote').textContent = p.quantum.note;
     var k = $('qkeys'); k.textContent = ''; p.quantum.keys.forEach(function (x) { var d = el('div', 'mut', x.role + ': '); d.appendChild(el('code', '', short(x.address))); d.appendChild(document.createTextNode(' ' + x.label)); k.appendChild(d); });
   }
   $('explain').onclick = function () {
