@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QPAD - The Quantum Launchpad</title><meta name="description" content="Launching beyond the classical era. Check the security profile of any Solana token."><link rel="stylesheet" href="/site.css"></head>
+<body>
+<header><span class="logo">QPAD</span><span class="badge" id="net">...</span><nav><a href="#verify">Verify</a><a href="#launched">Launched here</a><a href="#how">How grading works</a></nav></header>
+<main>
+  <section class="hero"><h1>Launching beyond<br><span>the classical era.</span></h1>
+    <p>Every token gets a security profile read straight from the chain: who can mint, freeze or change it, how concentrated it is, and how exposed its keys are to a future quantum attacker.</p></section>
+  <div class="card" id="verify"><h2>Verify a token</h2>
+    <form class="vform" id="vf"><input id="vmint" placeholder="Token mint address" maxlength="44" autocomplete="off" spellcheck="false"><select id="vnet"><option value="mainnet">Mainnet</option><option value="devnet">Devnet</option></select><button class="btn" type="submit" id="vgo">Check</button></form>
+    <div class="msg" id="vmsg"></div>
+    <div id="result" hidden>
+      <div class="grade"><div class="gl" id="gl"></div><div><div id="gname" style="font-size:18px;font-weight:700"></div><div class="mut" id="gsub"></div></div></div>
+      <div id="checks"></div>
+      <div class="q"><b>Quantum exposure: <span id="qlevel"></span></b><div class="mut" id="qnote" style="margin-top:4px"></div><div id="qkeys"></div></div>
+      <p><button class="btn alt" id="explain" type="button">Explain in plain words</button></p><div class="mut" id="ai"></div>
+      <div class="mut">Information from public chain data, not financial advice. A good grade does not mean a token is safe or will hold value.</div>
+    </div>
+  </div>
+  <div class="card" id="launched"><h2>Launched on QPAD</h2><div id="coins" class="mut">Nothing launched yet.</div></div>
+  <div class="card" id="how"><h2>How grading works</h2>
+    <div class="mut">Five checks, weighted: mint authority (can more tokens be created), freeze authority (can accounts be frozen), token extensions (Token-2022 powers such as a permanent delegate), metadata (can the name and image still change), and holder concentration (wallets only; pools and curves are shown apart). Failed checks lose their full weight, warnings half. A critical failure caps the grade at C.</div>
+    <p class="mut"><b>About "quantum".</b> A Solana address is the public key itself, so any key that can still act on a token is exposed to a future quantum attacker. QPAD does not make tokens quantum-proof. It shows whether live keys remain: none (all authorities revoked), reduced (behind a multisig or program), or exposed (a single ordinary key).</p></div>
+</main>
+<footer>QPAD is experimental software. Nothing here is investment advice.</footer>
+<script src="/app.js"></script></body></html>

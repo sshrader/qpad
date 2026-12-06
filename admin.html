@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>QPAD Admin</title><link rel="stylesheet" href="/site.css"></head>
+<body>
+<header><span class="logo">QPAD</span><span class="badge">admin</span><nav><a href="/">View site</a></nav></header>
+<div class="admin">
+  <div class="card"><h2>Sign in</h2><label for="tok">Admin password</label><input type="password" id="tok" autocomplete="off"><p><button class="btn" id="signin" type="button">Sign in</button></p><div class="msg" id="m0"></div></div>
+  <div id="panel" hidden>
+    <div class="card"><h2>Launch a coin (Raydium LaunchLab)</h2>
+      <p class="mut" id="net">Loading network...</p>
+      <p><button class="btn alt" id="wallet" type="button">Connect Phantom</button> <span class="mut" id="wlabel"></span></p>
+      <label for="lname">Name</label><input id="lname" maxlength="32">
+      <div class="row"><div><label for="lsymbol">Ticker</label><input id="lsymbol" maxlength="10"></div><div><label for="lbuy">Your first buy (SOL)</label><input id="lbuy" value="0.1" inputmode="decimal"></div></div>
+      <label for="limg">Coin image (PNG, JPG or WebP)</label><input type="file" id="limg" accept="image/png,image/jpeg,image/webp"> <img id="lthumb" alt="" style="width:64px;height:64px;border-radius:12px;margin-top:8px;display:none">
+      <label for="ldesc">Description (optional)</label><input id="ldesc" maxlength="500">
+      <p class="mut">The wallet pays the network fees and the first buy, and approves the launch. This server never sees your keys. After launch, check the coin's profile on the home page.</p>
+      <p><button class="btn" id="launch" type="button">Launch coin</button></p><div class="log" id="llog"></div><div class="msg" id="m1"></div></div>
+  </div>
+</div>
+<script src="/launch.js"></script><script src="/admin.js"></script></body></html>
