@@ -1,0 +1,18 @@
+[package]
+name = "qpad-vault-client"
+version = "0.1.0"
+description = "Command-line signer for the QPAD vault. Host only. UNTESTED, UNAUDITED."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "qpad-vault"
+path = "src/main.rs"
+
+[dependencies]
+qpad-vault = { path = "../program" }
+solana-winternitz = { version = "=0.3.0", features = ["sign"] }
+bs58 = "0.5"
+hex = "0.4"
+solana-address = { version = "2", features = ["curve25519"] }

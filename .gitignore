@@ -2,3 +2,7 @@ node_modules
 data
 dist
 .env
+vault/target
+vault/Cargo.lock.bak
+*.key
+*.key.lock

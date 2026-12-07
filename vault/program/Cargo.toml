@@ -1,0 +1,27 @@
+[package]
+name = "qpad-vault"
+version = "0.1.0"
+description = "QPAD vault: a SOL treasury released only by a post-quantum one-time signature. UNTESTED, UNAUDITED."
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[features]
+# Build the on-chain binary with: cargo build-sbf --features bpf-entrypoint
+bpf-entrypoint = []
+
+[dependencies]
+pinocchio = "0.12"
+pinocchio-system = "0.6"
+# 0.3.0 or later only. 0.1.x has no checksum and is forgeable.
+solana-winternitz = "=0.3.0"
+solana-keccak-hasher = "3"
+
+[target.'cfg(not(target_os = "solana"))'.dependencies]
+solana-keccak-hasher = { version = "3", features = ["sha3"] }
+
+[dev-dependencies]
+solana-winternitz = { version = "=0.3.0", features = ["sign"] }

@@ -1,4 +1,4 @@
-# QPAD Vault (beta design) - status: NOT BUILT
+# QPAD Vault (beta design) - status: DRAFT WRITTEN, NEVER COMPILED OR RUN
 
 A SOL treasury held by a program-owned account (PDA). Funds leave only with a valid post-quantum (hash-based, one-time) signature, so an Ed25519 key alone cannot move them.
 
@@ -17,10 +17,12 @@ Deposits are plain SOL transfers to the PDA.
 Planned next: time-lock with cancel, SPL token support, mint/freeze authority hand-off, recovery key.
 
 ## Client
-A signing tool that derives one-time keys from a single master seed and index (so users back up a seed, not a key per withdrawal) and signs digests. Needs the crate's `sign` feature; it is a command-line tool, not browser code.
+A command-line signing tool (`vault/client`), not browser code. It uses the crate's own file-based `SigningKey` (needs the `sign` feature): each one-time key is its own key file, so users back up the key directory, not a seed. The crate has no seed-and-index derivation; its `hazmat` module only imports raw secrets and leaves one-use tracking to the caller, so deriving from a seed would mean writing new key-management code, which this design avoids. Never restore an older copy of a key file.
 
 ## Known risks
 Unaudited library; one-time keys can be lost if the index is not tracked; the program's own upgrade authority must be revoked or placed behind a multisig; Ed25519 still signs the transaction envelope, and the vault protects the funds, not the transaction.
 
 ## What is built so far
+Program and client drafts are in `vault/` (Pinocchio 0.12, `solana-winternitz` =0.3.0). They have never been compiled, tested, or deployed; the Pinocchio and client calls were written from partial docs. To check: `cd vault && cargo test`, then `cargo build-sbf --features bpf-entrypoint` in `program/`. Needs a test on a local validator (init, withdraw, wrong signature, replay, rent floor, prefunded PDA) before any funds.
+
 The verifier recognizes a QPAD vault: set `QPAD_VAULT_PROGRAM` to the program address and any mint or metadata authority held by a vault account is reported as a post-quantum vault (quantum exposure `pq`). Tested against a simulated chain only.
