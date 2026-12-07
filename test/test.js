@@ -92,10 +92,22 @@ const req = (method, url, body, headers) => new Promise((ok, bad) => {
     assert.strictEqual(r.status, 200); assert.strictEqual(r.json.ai, false); assert(/Grade/.test(r.json.text));
   });
   await t('static pages and config', async () => {
-    for (const p of ['/', '/admin', '/app.js', '/admin.js', '/site.css']) assert.strictEqual((await req('GET', p)).status, 200, p);
+    for (const p of ['/', '/admin', '/vault', '/app.js', '/admin.js', '/vault.js', '/site.css']) assert.strictEqual((await req('GET', p)).status, 200, p);
     assert.strictEqual((await req('GET', '/api/health')).status, 200);
     const c = await req('GET', '/api/launch-config'); assert.strictEqual(c.json.cluster, 'devnet'); assert(c.json.program);
     assert.strictEqual((await req('GET', '/api/coins')).json.coins.length, 0);
+  });
+  await t('vault lookup reads a QPAD vault and refuses anything else', async () => {
+    const prog = key(), vaultAddr = key(), other = key(); process.env.QPAD_VAULT_PROGRAM = prog;
+    const d = Buffer.alloc(91); d[0] = 1; d.writeBigUInt64LE(7n, 34); d.fill(0xab, 42, 83); d.writeBigUInt64LE(2000000000n, 83);
+    server.rpcFn = async (m, a) => m === 'getMinimumBalanceForRentExemption' ? 1000000 : { value: a[0] === vaultAddr ? { owner: prog, lamports: 5000000000, data: [d.toString('base64'), 'base64'] } : a[0] === other ? { owner: P.PROGRAMS.system, lamports: 1, data: ['', 'base64'] } : null };
+    const ok = await req('GET', '/api/vault?cluster=devnet&address=' + vaultAddr);
+    assert.strictEqual(ok.status, 200); assert.strictEqual(ok.json.nonce, '7'); assert.strictEqual(ok.json.key.length, 82); assert.strictEqual(ok.json.spendable, '2000000000');
+    assert.strictEqual((await req('GET', '/api/vault?cluster=devnet&address=' + other)).status, 400);
+    assert.strictEqual((await req('GET', '/api/vault?cluster=devnet&address=' + key())).status, 404);
+    assert.strictEqual((await req('GET', '/api/vault?address=bad')).status, 400);
+    delete process.env.QPAD_VAULT_PROGRAM; assert.strictEqual((await req('GET', '/api/vault?cluster=devnet&address=' + vaultAddr)).status, 503);
+    delete server.rpcFn;
   });
   await t('admin is password protected', async () => {
     assert.strictEqual((await req('POST', '/api/admin/check', {})).status, 401);

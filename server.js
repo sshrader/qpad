@@ -26,7 +26,7 @@ const save = () => { const t = STATE_FILE + '.tmp'; fs.writeFileSync(t, JSON.str
 /* ---------- http ---------- */
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 const DIST_LAUNCH = path.join(__dirname, 'dist', 'launch.js');
-const STATIC = { '/': 'index.html', '/admin': 'admin.html', '/app.js': 'app.js', '/admin.js': 'admin.js', '/site.css': 'site.css' };
+const STATIC = { '/': 'index.html', '/admin': 'admin.html', '/vault': 'vault.html', '/app.js': 'app.js', '/admin.js': 'admin.js', '/vault.js': 'vault.js', '/site.css': 'site.css' };
 const SEC = { 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY' };
 function send(res, code, body, headers) {
   const isStr = typeof body === 'string';
@@ -158,6 +158,26 @@ async function analyze(req, res, q) {
   } catch (e) { send(res, 200, { ai: false, text: plainSummary(p) }); }
 }
 
+// Read-only view of a QPAD vault account (layout: ../VAULT.md and vault/program/src/lib.rs, 91 bytes).
+const VAULT_SIZE = 91;
+async function vaultInfo(req, res, q) {
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+  if (limited('vlt:' + ip, 30)) return send(res, 429, { error: 'Too many checks. Wait a minute.' });
+  const address = clean(q.get('address'), 44), cluster = clusterOf(q.get('cluster')), program = process.env.QPAD_VAULT_PROGRAM || '';
+  if (!B58_RE.test(address)) return send(res, 400, { error: 'Enter a vault account address.' });
+  if (!B58_RE.test(program)) return send(res, 503, { error: 'No vault program is set up on this site yet.' });
+  const rpc = module.exports.rpcFn || ((m, a) => chainRpc(cluster, m, a));
+  try {
+    const r = await rpc('getAccountInfo', [address, { encoding: 'base64' }]), v = r && r.value;
+    if (!v) return send(res, 404, { error: 'No account found at that address.' });
+    const d = Buffer.from((v.data && v.data[0]) || '', 'base64');
+    if (v.owner !== program || d.length !== VAULT_SIZE || d[0] !== 1) return send(res, 400, { error: 'That account is not a QPAD vault.' });
+    let floor = 0n; try { floor = BigInt(await rpc('getMinimumBalanceForRentExemption', [VAULT_SIZE])); } catch (e) { /* leave 0 */ }
+    const lamports = BigInt(v.lamports), max = d.readBigUInt64LE(83), room = lamports > floor ? lamports - floor : 0n;
+    send(res, 200, { address, cluster, version: d[0], vaultId: d.subarray(2, 34).toString('hex'), nonce: d.readBigUInt64LE(34).toString(), key: d.subarray(42, 83).toString('hex'), maxPerWithdrawal: max.toString(), lamports: lamports.toString(), spendable: (room < max ? room : max).toString() });
+  } catch (e) { if (e.user) return send(res, 400, { error: e.message }); console.error(e.message); send(res, 502, { error: 'Could not read the chain right now.' }); }
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x'), p = url.pathname;
@@ -165,6 +185,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && p === '/api/launch-config') return send(res, 200, launchConfig());
     if (req.method === 'GET' && p === '/api/verify') return await verify(req, res, url.searchParams);
     if (req.method === 'GET' && p === '/api/analyze') return await analyze(req, res, url.searchParams);
+    if (req.method === 'GET' && p === '/api/vault') return await vaultInfo(req, res, url.searchParams);
     if (req.method === 'GET' && p === '/api/coins') return send(res, 200, { coins: state.coins.slice(0, 50) });
     { const m = /^\/api\/rpc\/(mainnet|devnet)$/.exec(p); if (m && req.method === 'POST') return await rpcProxy(req, res, m[1]); }
     if (req.method === 'POST' && p.startsWith('/api/admin/')) {

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>QPAD Vault - post-quantum treasury (beta)</title><meta name="description" content="A SOL treasury released only by a one-time post-quantum signature. Beta, unaudited."><meta name="theme-color" content="#05070f"><link rel="stylesheet" href="/site.css"></head>
+<body>
+<header>
+  <a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4de1ff"/><stop offset="1" stop-color="#8b6bff"/></linearGradient></defs><circle cx="16" cy="16" r="13" fill="none" stroke="url(#lg)" stroke-width="2.4"/><ellipse cx="16" cy="16" rx="13" ry="5.2" fill="none" stroke="url(#lg)" stroke-width="1.6" transform="rotate(-30 16 16)"/><circle cx="16" cy="16" r="2.6" fill="url(#lg)"/></svg><span class="logo">QPAD</span></a>
+  <span class="badge" id="net">...</span>
+  <nav><a href="/#verify">Verify</a><a href="/#launched">Launched</a><a href="/#how">Grading</a><a class="on" href="/vault">Vault</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <span class="eyebrow">Beta - unaudited</span>
+    <h1>A treasury that<br><span>outlives Ed25519.</span></h1>
+    <p>The QPAD vault holds SOL in a program-owned account. Funds leave only with a hash-based, one-time, post-quantum signature, so a stolen or cracked Ed25519 key alone cannot move them.</p>
+  </section>
+
+  <div class="notice" style="margin-top:22px"><b>Not production-ready.</b> The vault program has never been compiled, tested or deployed, and the signature library it uses is unaudited. The vault protects the funds, not the transaction: the transaction envelope is still signed with Ed25519. Do not deposit real funds.</div>
+
+  <h2 class="sec-title">How a withdrawal works</h2>
+  <p class="sec-sub">Each key signs exactly once. Every withdrawal registers the next key, so the vault always holds a fresh, unused key.</p>
+  <div class="flow">
+    <div class="tile"><b>Prepare the next key</b><p>The signing tool creates a new one-time key file and prints its verifying key (41 bytes).</p></div>
+    <div class="tile"><b>Sign the digest</b><p>The current key signs a hash of the vault, nonce, amount, destination, next key and next cap.</p></div>
+    <div class="tile"><b>Anyone relays it</b><p>The signature binds the destination, so a relayer cannot redirect funds.</p></div>
+    <div class="tile"><b>Keys roll over</b><p>The program checks the signature and the cap, keeps the vault rent-exempt, stores the next key and bumps the nonce.</p></div>
+  </div>
+
+  <h2 class="sec-title">Look up a vault</h2>
+  <p class="sec-sub">Read-only. Signing happens in the command-line tool; this site never touches keys.</p>
+  <div class="card">
+    <h2>Vault account</h2>
+    <form class="vform" id="vf"><input id="vaddr" placeholder="Vault account address" maxlength="44" autocomplete="off" spellcheck="false" aria-label="Vault account address"><select id="vnet" aria-label="Network"><option value="mainnet">Mainnet</option><option value="devnet">Devnet</option></select><button class="btn" type="submit" id="vgo">Read</button></form>
+    <div class="msg" id="vmsg" role="status"></div>
+    <dl class="kv" id="out" hidden></dl>
+  </div>
+
+  <h2 class="sec-title">Known risks</h2>
+  <div class="grid">
+    <div class="tile"><b>Unaudited library</b><p>The signature crate and the program have had no independent review.</p></div>
+    <div class="tile"><b>Lost keys</b><p>Each one-time key is its own file. Back up the key directory and never restore an older copy.</p></div>
+    <div class="tile"><b>Upgrade authority</b><p>The program's upgrade authority must be revoked or placed behind a multisig.</p></div>
+    <div class="tile"><b>Envelope signature</b><p>Ed25519 still signs the transaction itself.</p></div>
+  </div>
+</main>
+<footer><span>QPAD is experimental software. Nothing here is investment advice.</span><span><a href="/">Back to verifier</a></span></footer>
+<script src="/vault.js"></script></body></html>
